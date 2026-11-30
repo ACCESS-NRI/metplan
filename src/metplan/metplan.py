@@ -5,6 +5,8 @@ import os
 import shutil
 import sys
 import time
+from collections.abc import Collection, Hashable
+from typing import Any
 
 import xarray as xr
 from hpcpy import get_client
@@ -23,16 +25,33 @@ logger = get_logger()
 OUTPUT_FILE_FORMAT = "NETCDF4"
 PARAM_MAP_FILE_NAME = mu.get_installed_root() / "config" / "param_map.yaml"
 
+def get_rename_param_criteria(params, param_map, coords=()) -> dict[Hashable, str]:
+    """ Data variables are renamed by standard/optional/conversion entries,
+    coordinates/dimensions by `coordinate` entries (eg. latitude -> lat) based
+    on param_map.yaml
 
-def get_rename_param_criteria(params, param_map):
-    """All input_param act as keys with the original key as value."""
-    param_criteria = {}
+    Parameters
+    ----------
+    params : 
+        Data variable names present in the input dataset.
+    param_map : 
+        Parameter map loaded from `param_map.yaml`.
+    coords : 
+        Coordinate and dimension names present in the input dataset,
+        by default ().
+
+    Returns
+    -------
+    dict[Hashable, str]
+        Mapping of input name -> name in param_map
+    """
+    param_criteria: dict[Hashable, str] = {}
     for param, param_info in param_map.items():
+        candidates = coords if param_info.get("type") == "coordinate" else params
         for input_value in param_info.get("input_param", []):
-            if input_value in params:
+            if input_value in candidates:
                 param_criteria[input_value] = param
     return param_criteria
-
 
 def get_unit_conv_params(param_map):
     """Units conversions are to be done for all params having unit in mapping."""
@@ -122,6 +141,29 @@ def _run_met(config: dict, var: str, dataset: xr.Dataset, dep_list: list) -> xr.
         Processed dataset.
     """
     tic = time.perf_counter()
+
+    # 1. Rename parameters
+    param_criteria = get_rename_param_criteria(
+        list(dataset.data_vars),
+        param_map,
+        coords=list(set(dataset.coords) | set(dataset.dims)),
+    )
+    dataset = dataset.rename(param_criteria)
+
+    # 1: Segregate by year/var
+    # for var in dataset.data_vars:
+    #     var_output_dir = f"{config.get('output_directory')}/{var}"
+    #     try:
+    #         shutil.rmtree(config.get("output_directory"))
+    #     except OSError as e:
+    #         print("Error: %s - %s." % (e.filename, e.strerror))
+    #     os.mkdir(var_output_dir)
+
+    #     for year in dataset.time.dt.year.unique:
+    #         pass
+
+    # TODO 2: Read year/year and do dask job queue
+    # https://examples.dask.org/applications/embarrassingly-parallel.html
 
     # 2. Hourly accumulator
     for v in config.get("hourly_acc"):
