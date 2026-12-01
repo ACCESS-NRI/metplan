@@ -88,6 +88,25 @@ def get_derivable_var_list(dep_list, dataset: xr.Dataset) -> list:
         if param_map.get(var, {}).get("type") in ("standard", "optional")
     ]
 
+def preprocess_land_sea_mask(ds: xr.Dataset) -> xr.Dataset:
+    """Make the land-sea mask file compatible with the met forcing files,
+    since it could be unidimensional with time.
+    """
+    lsm_names = param_map["landsea"]["input_param"]
+    if not any(name in ds for name in lsm_names):
+        return ds
+
+    if "time" in ds.dims:
+        ds = ds.squeeze("time", drop=True)
+
+    return ds.assign_coords(
+        {
+            dim: ds[dim].astype("float64")
+            for dim in ds.dims
+            if dim in ds.coords and ds[dim].dtype == "float32"
+        }
+    )
+
 
 def load_dataset(config: dict) -> xr.Dataset:
     """Load the dataset.
@@ -250,15 +269,6 @@ def _run_met(config: dict, var: str, dataset: xr.Dataset, dep_list: list) -> xr.
 
     logger.info("Saved dataset - Check log.txt for warnings")
     logger.info(f"Ouput Filepath = {output_filename}")
-
-    # Land-sea mask for CABLE GSWP3 mode (gswpfile%mask), on (lat, lon).
-    # GSWP3 convention: 0 = land, 1 = sea (CABLE inverts it); all land for now
-    landsea = xr.DataArray(
-        np.zeros((dataset.sizes["lat"], dataset.sizes["lon"]), dtype=np.int32),
-        coords={"lat": dataset["lat"], "lon": dataset["lon"]},
-        name="landsea",
-    )
-    landsea.to_netcdf(config.get("output_dir") + "/landsea.nc", **config.get("to_netcdf"))
 
     toc = time.perf_counter()
     logger.debug(f"Completed in {toc - tic:0.4f} seconds")
