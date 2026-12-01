@@ -157,11 +157,16 @@ def load_dataset(config: dict) -> xr.Dataset:
         preprocess=preprocess_dataset,
         compat="override",
         coords="minimal",
-        chunks={"time": 24, "longitude": -1, "latitude": -1},
         engine="netcdf4",
         parallel=True,
     )
     logger.info("Loaded combined dataset")
+    logger.debug(dataset)
+    logger.debug(dataset.chunks)
+
+    for var in dataset.data_vars:
+        dataset[var] = dataset[var].chunk({"time": 24, "longitude": -1, "latitude": -1})
+    logger.info("Rechunked dataset")
     logger.debug(dataset)
     logger.debug(dataset.chunks)
 
