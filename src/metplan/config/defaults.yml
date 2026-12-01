@@ -6,7 +6,7 @@ encoding:
   zlib: true
   complevel: 5
   shuffle: true
-  dtype: float64
+  dtype: float32
 
 # Encoding overrides
 encoding_overrides:
