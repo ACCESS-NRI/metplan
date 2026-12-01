@@ -194,29 +194,6 @@ def _run_met(config: dict, var: str, dataset: xr.Dataset, dep_list: list) -> xr.
     """
     tic = time.perf_counter()
 
-    # 1. Rename parameters
-    param_criteria = get_rename_param_criteria(
-        list(dataset.data_vars),
-        param_map,
-        coords=list(set(dataset.coords) | set(dataset.dims)),
-    )
-    dataset = dataset.rename(param_criteria)
-
-    # 1: Segregate by year/var
-    # for var in dataset.data_vars:
-    #     var_output_dir = f"{config.get('output_directory')}/{var}"
-    #     try:
-    #         shutil.rmtree(config.get("output_directory"))
-    #     except OSError as e:
-    #         print("Error: %s - %s." % (e.filename, e.strerror))
-    #     os.mkdir(var_output_dir)
-
-    #     for year in dataset.time.dt.year.unique:
-    #         pass
-
-    # TODO 2: Read year/year and do dask job queue
-    # https://examples.dask.org/applications/embarrassingly-parallel.html
-
     # 2. Hourly accumulator
     for v in config.get("hourly_acc", []):
         dataset[v] = daily_to_hourly_acc(dataset[v])
@@ -279,15 +256,6 @@ def _run_met(config: dict, var: str, dataset: xr.Dataset, dep_list: list) -> xr.
 
     # Ensure that the output directory exists
     os.makedirs(config.get("output_dir"), exist_ok=True)
-
-    for var in dataset.data_vars:
-        output_filename = config.get("output_dir") + f"/{var}.nc"
-        logger.debug(f"Saving var: {var}")
-        # xarray on netcdf4 engine unpacks scale_factor/add_offset, but
-        # keeps the attributes
-        for key in ("scale_factor", "add_offset"):
-            dataset[var].encoding.pop(key, None)
-        output_filename = config.get("output_dir") + f"/{var}.nc"
 
     output_filename = config.get("output_dir") + f"/{var}.nc"
     logger.debug(f"Saving var: {var}")
