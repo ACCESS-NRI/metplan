@@ -223,17 +223,20 @@ def _run_met(config: dict, var: str, dataset: xr.Dataset, dep_list: list) -> xr.
     ## Can use memoisation + greedy approach
 
     for param, deps, func in dep_list:
-        if deps == []:
-            dep_attrs = [dataset.coords, dataset.dims]
+        if dataset.get(param) is None:
+            if deps == []:
+                dep_attrs = [dataset.coords, dataset.dims]
+            else:
+                dep_attrs = list(map(lambda x: dataset[x], deps))
+            # TODO: Try just base unit conversion
+            dataset[param] = func(*dep_attrs)
+            dataset[param] = dataset[param].metpy.dequantify()
+            # After convert to actual units needed
+            dataset[param] = param_conv.convert_param(
+                dataset[param], param_map[param]["unit"]
+            )
         else:
-            dep_attrs = list(map(lambda x: dataset[x], deps))
-        # TODO: Try just base unit conversion
-        dataset[param] = func(*dep_attrs)
-        dataset[param] = dataset[param].metpy.dequantify()
-        # After convert to actual units needed
-        dataset[param] = param_conv.convert_param(
-            dataset[param], param_map[param]["unit"]
-        )
+            logger.info(f"Parameter in dataset, no calculation for {param}")
 
     # sys.exit()
     # Only keep standard/optional variables (not including index variables)
