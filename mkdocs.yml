@@ -4,7 +4,7 @@ site_name: metplan
 site_url: https://metplan.github.io/
 # Git repository
 repo_url: https://github.com/ACCESS-NRI/metplan
-repo_name: benchcab
+repo_name: metplan
 # Material default to a "master" branch, need to change to "main"
 edit_uri: edit/main/docs
 docs_dir: docs
