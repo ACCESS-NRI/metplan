@@ -48,7 +48,8 @@ def daily_to_record_acc(da: DataArray) -> DataArray:
     # Add one second to the time coordinate to restore the original time values
     diff_da = diff_da.reset_coords("time2", drop=True)
     da = da.reset_coords("time2", drop=True)
-    
+
+    # TODO: this is the only place where we assume the timestep is hourly. We should make this more general.
     diff_da.attrs["units"] = f"{diff_da.attrs['units']} hr**-1"
 
     # Sort along time
