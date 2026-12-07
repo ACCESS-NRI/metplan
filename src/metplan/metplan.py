@@ -13,7 +13,7 @@ from hpcpy import get_client
 
 import metplan.utils as mu
 import metplan.utils.metadata as mum
-from metplan.accu import daily_to_hourly_acc
+from metplan.accu import daily_to_record_acc
 from metplan.dependency import generate_calculations
 from metplan.unit_conv import UnitConversion
 from metplan.utils.files import list_nc_files, dataset_dim_names
@@ -210,8 +210,11 @@ def _run_met(config: dict, var: str, dataset: xr.Dataset, dep_list: list) -> xr.
 
     # 2. Hourly accumulator
     for v in config.get("hourly_acc", []):
-        dataset[v] = daily_to_hourly_acc(dataset[v])
+        dataset[v] = daily_to_record_acc(dataset[v])
 
+#    print("dataset after hourly_acc", dataset)
+#    print("Rain after hourly_acc", dataset["Rainf"].sel(time="1950-01-01 01:00:00").stats())
+    
     # 3. Unit conversions
     ## List of all params for unit conversions
     param_map = mu.load_param_map(PARAM_MAP_FILE_NAME)
@@ -249,16 +252,16 @@ def _run_met(config: dict, var: str, dataset: xr.Dataset, dep_list: list) -> xr.
 
     # sys.exit()
     # Only keep standard/optional variables (not including index variables)
-    dataset = dataset.drop_vars(
-        list(
-            filter(
-                lambda x: (
-                    param_map.get(x, {}).get("type", "") not in ["standard", "optional"]
-                ),
-                list(dataset.keys()),
-            )
-        )
-    )
+#    dataset = dataset.drop_vars(
+#        list(
+#            filter(
+#                lambda x: (
+#                    param_map.get(x, {}).get("type", "") not in ["standard", "optional"]
+#                ),
+#                list(dataset.keys()),
+#            )
+#        )
+#    )
 
     # NOTE: CABLE-specific settings
 
