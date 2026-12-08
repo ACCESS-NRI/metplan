@@ -211,10 +211,8 @@ def _run_met(config: dict, var: str, dataset: xr.Dataset, dep_list: list) -> xr.
     # 2. Hourly accumulator
     for v in config.get("hourly_acc", []):
         dataset[v] = daily_to_record_acc(dataset[v])
+        dataset[v] = dataset[v].chunk({"time": 24, "lat": -1, "lon": -1})
 
-#    print("dataset after hourly_acc", dataset)
-#    print("Rain after hourly_acc", dataset["Rainf"].sel(time="1950-01-01 01:00:00").stats())
-    
     # 3. Unit conversions
     ## List of all params for unit conversions
     param_map = mu.load_param_map(PARAM_MAP_FILE_NAME)
@@ -287,6 +285,9 @@ def _run_met(config: dict, var: str, dataset: xr.Dataset, dep_list: list) -> xr.
         **config.get("encoding", {}),
         **config.get("encoding_overrides", {}).get(var, {}),
     }
+#    dataset[var].encoding.update(encoding)
+    dataset[var].encoding = encoding
+
     dataset[var].encoding.update(encoding)
     dataset[var].to_netcdf(output_filename, **config.get("to_netcdf"))
 
