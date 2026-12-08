@@ -13,7 +13,7 @@ from hpcpy import get_client
 
 import metplan.utils as mu
 import metplan.utils.metadata as mum
-from metplan.accu import daily_to_hourly_acc
+from metplan.accu import daily_to_record_acc
 from metplan.dependency import generate_calculations
 from metplan.unit_conv import UnitConversion
 from metplan.utils.files import list_nc_files, dataset_dim_names
@@ -210,7 +210,8 @@ def _run_met(config: dict, var: str, dataset: xr.Dataset, dep_list: list) -> xr.
 
     # 2. Hourly accumulator
     for v in config.get("hourly_acc", []):
-        dataset[v] = daily_to_hourly_acc(dataset[v])
+        dataset[v] = daily_to_record_acc(dataset[v])
+        dataset[v] = dataset[v].chunk({"time": 24, "lat": -1, "lon": -1})
 
     # 3. Unit conversions
     ## List of all params for unit conversions
@@ -284,6 +285,9 @@ def _run_met(config: dict, var: str, dataset: xr.Dataset, dep_list: list) -> xr.
         **config.get("encoding", {}),
         **config.get("encoding_overrides", {}).get(var, {}),
     }
+#    dataset[var].encoding.update(encoding)
+    dataset[var].encoding = encoding
+
     dataset[var].encoding.update(encoding)
     dataset[var].to_netcdf(output_filename, **config.get("to_netcdf"))
 
