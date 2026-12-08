@@ -1,6 +1,8 @@
+import cf_xarray
 import os
 
 import netCDF4
+import xarray as xr
 
 
 def list_nc_files(d):
@@ -40,3 +42,24 @@ def list_unique_variables(paths: str | list) -> list:
 
     # Ensure unique, return
     return list(set(varnames))
+
+
+def dataset_dim_names(ds: xr.Dataset) -> dict:
+    """Get the dimension names for time, latitude, and longitude.
+
+    Parameters
+    ----------
+    ds : xr.Dataset
+        Dataset
+
+    Returns
+    -------
+    dict
+        Dictionary with keys "time", "lon", and "lat" and the corresponding dimension names as values.
+    """
+    dim_names = {
+        "time": ds.cf["time"].dims[0],
+        "lon": ds.cf["longitude"].dims[0],
+        "lat": ds.cf["latitude"].dims[0],
+    }
+    return dim_names
