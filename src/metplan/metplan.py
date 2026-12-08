@@ -250,16 +250,16 @@ def _run_met(config: dict, var: str, dataset: xr.Dataset, dep_list: list) -> xr.
 
     # sys.exit()
     # Only keep standard/optional variables (not including index variables)
-#    dataset = dataset.drop_vars(
-#        list(
-#            filter(
-#                lambda x: (
-#                    param_map.get(x, {}).get("type", "") not in ["standard", "optional"]
-#                ),
-#                list(dataset.keys()),
-#            )
-#        )
-#    )
+    dataset = dataset.drop_vars(
+        list(
+            filter(
+                lambda x: (
+                    param_map.get(x, {}).get("type", "") not in ["standard", "optional"]
+                ),
+                list(dataset.keys()),
+            )
+        )
+    )
 
     # NOTE: CABLE-specific settings
 
