@@ -32,6 +32,7 @@ def vpd_tair_sh(vpd, tair):
 def sp_dewp_sh(sp, dewp):
     return mpcalc.specific_humidity_from_dewpoint(sp, dewp)
 
+
 def _calc_sh(vp, svp, tair):
     relative_humidity = (vp / svp).to("dimensionless")
     mixing_ratio = mpcalc.mixing_ratio_from_relative_humidity(
@@ -40,6 +41,7 @@ def _calc_sh(vp, svp, tair):
     specific_humidity = mpcalc.specific_humidity_from_mixing_ratio(mixing_ratio)
 
     return specific_humidity
+
 
 # Wind speed calculations
 @preprocess_and_wrap(wrap_like="wind_e", broadcast=("wind_e", "wind_n"))
@@ -50,20 +52,20 @@ def wind_speed(wind_e, wind_n):
 
 # Creation of a valid data mask
 def get_valid_mask(tair: xr.DataArray) -> xr.DataArray:
-    '''
-    Create a mask 0 indicates the dataset has valid data and 1 indicates missing data. 
+    """
+    Create a mask 0 indicates the dataset has valid data and 1 indicates missing data.
     This is done by checking if the temperature data is NaN or not.
-    
+
     Parameters
     ----------
     tair: xarray.DataArray
         The temperature data array to check for NaN values.
-        
+
     Returns
     -------
     valid_mask: xarray.DataArray
         A valid data mask where 0 indicates valid data and 1 indicates missing data.
-    '''
-    
+    """
+
     valid_mask = xr.where(xr.ufuncs.isnan(tair.isel(time=0)), 1, 0).astype("int32")
     return valid_mask
