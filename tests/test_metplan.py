@@ -82,16 +82,10 @@ def met_run(request):
         # Write to the temp space
         config["output_dir"] = td
 
-        # Start dask
-        client, cluster = mu.start_dask_client(config)
-
         # Run
         output_dataset = run_met(config, var="SWdown")
 
         yield output_dataset, expected_dataset
-
-        mu.stop_dask_client(client, cluster)
-
 
 def test_sample_dataset(met_run):
     """Test dataset creation is within tolerances."""
@@ -115,12 +109,12 @@ class TestStandardiseGrid:
     def test_preprocess_unwrapped_grid_data(self):
         """0-360 longitudes are wrapped to [-180, 180) and sorted ascending.
         Latitude is rounded but keeps its (north to south) order."""
+
+        lon = xr.DataArray([0.0, 90.0, 180.0, 270.0], dims="lon", name="lon", attrs={"long_name":"longitude", "units":"degrees_east"})
+        lat = xr.DataArray([-40.0, -40.5], dims="lat", name="lat", attrs={"long_name":"latitude", "units":"degrees_north"})
         ds = xr.Dataset(
             {"t": (("lat", "lon"), [[0.0, 1.0, 2.0, 3.0], [4.0, 5.0, 6.0, 7.0]])},
-            coords={
-                "lon": [0.0, 90.0, 180.0, 270.0],
-                "lat": [-40.0, -40.5],
-            },
+            coords={"lon": lon, "lat": lat}
         )
         out = standardise_grid(ds)
         # Longitude gets wrapped
@@ -135,8 +129,8 @@ class TestStandardiseGrid:
 
     def test_preprocess_wrapped_data(self):
         """Lat/lon already in range, so dataset should be preserved."""
-        lon = [-99.0, -98.75, 143.5, 179.9]
-        lat = [90.0, 0.0, -42.25, -90.0]
+        lon = xr.DataArray([-99.0, -98.75, 143.5, 179.9], dims="lon", name="lon", attrs={"long_name":"longitude", "units":"degrees_east"})
+        lat = xr.DataArray([90.0, 0.0, -42.25, -90.0], dims="lat", name="lat", attrs={"long_name":"latitude", "units":"degrees_north"})
         ds = xr.Dataset(coords={"lon": lon, "lat": lat})
         out = standardise_grid(ds)
         np.testing.assert_allclose(out["lon"], lon)

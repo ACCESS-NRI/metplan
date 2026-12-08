@@ -7,6 +7,7 @@ import sys
 import time
 from collections.abc import Hashable
 
+import cf_xarray
 import xarray as xr
 from hpcpy import get_client
 
@@ -15,7 +16,7 @@ import metplan.utils.metadata as mum
 from metplan.accu import daily_to_hourly_acc
 from metplan.dependency import generate_calculations
 from metplan.unit_conv import UnitConversion
-from metplan.utils.files import list_nc_files
+from metplan.utils.files import list_nc_files, dataset_dim_names
 from metplan.utils.logger import get_logger
 
 xr.set_options(keep_attrs=True)
@@ -24,18 +25,19 @@ logger = get_logger()
 OUTPUT_FILE_FORMAT = "NETCDF4"
 PARAM_MAP_FILE_NAME = mu.get_installed_root() / "config" / "param_map.yaml"
 
+
 def get_rename_param_criteria(params, param_map, coords=()) -> dict[Hashable, str]:
-    """ Data variables are renamed by standard/optional/conversion entries,
+    """Data variables are renamed by standard/optional/conversion entries,
     coordinates/dimensions by `coordinate` entries (eg. latitude -> lat) based
     on param_map.yaml
 
     Parameters
     ----------
-    params : 
+    params :
         Data variable names present in the input dataset.
-    param_map : 
+    param_map :
         Parameter map loaded from `param_map.yaml`.
-    coords : 
+    coords :
         Coordinate and dimension names present in the input dataset,
         by default ().
 
@@ -51,6 +53,7 @@ def get_rename_param_criteria(params, param_map, coords=()) -> dict[Hashable, st
             if input_value in candidates:
                 param_criteria[input_value] = param
     return param_criteria
+
 
 def get_unit_conv_params(param_map):
     """Units conversions are to be done for all params having unit in mapping."""
@@ -85,10 +88,11 @@ def get_derivable_var_list(dep_list, dataset: xr.Dataset) -> list:
         if param_map.get(var, {}).get("type") in ("standard", "optional")
     ]
 
+
 def standardise_grid(ds: xr.Dataset) -> xr.Dataset:
     """
     - Longitude wrapped to [-180, 180) (ERA5-Land convention)
-    - lat/lon rounded for consistent values during joining datasets  
+    - lat/lon rounded for consistent values during joining datasets
     Parameters
     ----------
     ds : xr.Dataset
@@ -101,23 +105,22 @@ def standardise_grid(ds: xr.Dataset) -> xr.Dataset:
     xr.Dataset
         standardised dataset
     """
-    # We don't use param_map since different models could
-    # have different output names
-    lon_names = ["longitude", "lon"]
-    lat_names = ["latitude", "lat"]
-    for lon in lon_names:
-        if lon in ds.coords:
-            wrapped = (((ds[lon] + 180) % 360) - 180).round(3)
-            ds = ds.assign_coords({lon: wrapped}).sortby(lon)
-    for lat in lat_names:
-        if lat in ds.coords:
-            ds = ds.assign_coords({lat: ds[lat].round(3)})
+    # Name of longitude dimension in the dataset.
+    lon = ds.cf["longitude"].dims[0]
+    wrapped = (((ds.cf["longitude"] + 180) % 360) - 180).round(3)
+
+    ds = ds.assign_coords({lon: wrapped}).sortby(lon)
+
+    # Name of latitude dimension in the dataset.
+    lat = ds.cf["latitude"].dims[0]
+    ds = ds.assign_coords({lat: ds.cf["latitude"].round(3)})
+
     return ds
 
 
 def preprocess_dataset(ds: xr.Dataset) -> xr.Dataset:
     """Per-file preprocessor from xr.open_mfdataset.
-    
+
     Parameters
     ----------
     ds : xr.Dataset
@@ -131,6 +134,7 @@ def preprocess_dataset(ds: xr.Dataset) -> xr.Dataset:
     param_map = mu.load_param_map(PARAM_MAP_FILE_NAME)
     ds = standardise_grid(ds)
     return ds
+
 
 def load_dataset(config: dict) -> xr.Dataset:
     """Load the dataset.
@@ -164,8 +168,11 @@ def load_dataset(config: dict) -> xr.Dataset:
     logger.debug(dataset)
     logger.debug(dataset.chunks)
 
-    for var in dataset.data_vars:
-        dataset[var] = dataset[var].chunk({"time": 24, "longitude": -1, "latitude": -1})
+    dim_names = dataset_dim_names(dataset)
+
+    dataset = dataset.chunk(
+        {dim_names["time"]: 24, dim_names["lon"]: -1, dim_names["lat"]: -1}
+    )
     logger.info("Rechunked dataset")
     logger.debug(dataset)
     logger.debug(dataset.chunks)
@@ -174,7 +181,7 @@ def load_dataset(config: dict) -> xr.Dataset:
         dataset = dataset.sel(
             time=slice("1950-01-01 00:00:00", "1950-01-02 23:59:59"), drop=True
         )
-    
+
     return dataset
 
 
@@ -188,6 +195,8 @@ def _run_met(config: dict, var: str, dataset: xr.Dataset, dep_list: list) -> xr.
     var : str
         Variable name
     dataset : xr.Dataset
+        Variable arrays in the dataset must have the dimensions ("lon", "lat", "time") in any order.
+        The dataset must have the coordinates "time", "lat" and "lon".
         Preloaded input dataset.
     dep_list : list
         Dependency list
