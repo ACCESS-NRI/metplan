@@ -47,14 +47,6 @@ def _calc_sh(vp, svp, tair):
 
     return specific_humidity
 
-
-# Wind speed calculations
-@preprocess_and_wrap(wrap_like="wind_e", broadcast=("wind_e", "wind_n"))
-@check_units("[speed]", "[speed]")
-def wind_speed(wind_e, wind_n):
-    return mpcalc.wind_speed(wind_e, wind_n)
-
-
 # Creation of a valid data mask
 def get_valid_mask(tair: xr.DataArray) -> xr.DataArray:
     """

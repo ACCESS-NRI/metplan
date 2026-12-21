@@ -39,11 +39,6 @@ def calc_snow(temperature, rain):
     t = temperature.to("kelvin").m
     return xr.where(t <= T0.m, rain, 0.0, keep_attrs=True)
 
-@preprocess_and_wrap(wrap_like="rainf")
-@check_units("[length] / [time]")
-def rain_snow_mask(rainf, snowf):
-    return xr.where(snowf.m != 0, rainf, 0.0, keep_attrs=True)
-
 def default_co2(coords, dims):
     # 350 ppm
     """
