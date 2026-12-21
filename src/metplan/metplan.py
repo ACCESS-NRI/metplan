@@ -285,8 +285,6 @@ def _run_met(config: dict, var: str, dataset: xr.Dataset, dep_list: list) -> xr.
         **config.get("encoding", {}),
         **config.get("encoding_overrides", {}).get(var, {}),
     }
-#    dataset[var].encoding.update(encoding)
-    dataset[var].encoding = encoding
 
     dataset[var].encoding.update(encoding)
     dataset[var].to_netcdf(output_filename, **config.get("to_netcdf"))

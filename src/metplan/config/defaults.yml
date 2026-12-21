@@ -7,6 +7,7 @@ encoding:
   complevel: 5
   shuffle: true
   dtype: float32
+  encoding: false
 
 # Encoding overrides
 encoding_overrides:
