@@ -63,7 +63,6 @@ def order_load_dep(res, dependencies, input_list):
     # If no extra dependencies found, then return the accumulated result
     return res
 
-
 def generate_calculations(dataset, param_map):
     pd = process_dependencies(param_map)
     is_cycle_chain = {

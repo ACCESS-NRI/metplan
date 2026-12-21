@@ -3,20 +3,20 @@ import pandas as pd
 import pytest
 import xarray as xr
 
-from metplan.accu import daily_to_hourly_acc
+from metplan.accu import daily_to_record_acc
 
 
-class TestDailyToHourlyAcc:
-    """Test cases for daily_to_hourly_acc function."""
+class TestDailyToRecordAcc:
+    """Test cases for daily_to_record_acc function."""
 
     @pytest.fixture
-    def single_day_data(self):
-        """Create simple daily data with one day.
-        Rainfall increasing by 1mm every hour"""
-        time = pd.date_range("2024-01-01", periods=24, freq="h")
+    def overlap_day_data(self):
+        """Create simple hourly data that overlaps into the next day, accumulating over the day.
+        Rainfall increasing by an increasing amount every hour"""
+        time = pd.date_range("2024-01-01T20:00:00", periods=9, freq="h")
         # Simulate daily accumulation
         data = xr.DataArray(
-            np.arange(1, 25).cumsum(),
+            [0,1,3,6,10,15,21,28,36],
             coords={"time": time},
             dims=["time"],
             name="Rainf",
@@ -24,20 +24,25 @@ class TestDailyToHourlyAcc:
         )
         return data
 
+    @pytest.fixture
+    def record_acc_data(self):
+        """Create simple hourly data that overlaps into the next day. Accumulating over the hour.
+        Rainfall increasing by an increasing amount every hour"""
+        time = pd.date_range("2024-01-01T20:00:00", periods=9, freq="h")
+        # Simulate hourly accumulation resetting daily
+        data = xr.DataArray(
+            [0,1,2,3,4,15,6,7,8],
+            coords={"time": time},
+            dims=["time"],
+            name="Rainf",
+            attrs={"units": "mm hr**-1"},
+        )
+        return data
+
     # TODO: Multiday data
 
-    def test_daily_to_hourly_acc(self, single_day_data):
-        """Test basic daily to hourly accumulation conversion."""
-        result = daily_to_hourly_acc(single_day_data)
+    def test_daily_to_record_acc(self, overlap_day_data, record_acc_data):
+        """Test basic daily to record accumulation conversion."""
+        result = daily_to_record_acc(overlap_day_data)
 
-        assert (result.values == np.arange(1, 25)).all()
-        assert type(result) is not None
-        assert result.attrs == {"units": "mm hr**-1"}
-
-    def test_preserve_attribute(self, single_day_data):
-        """Test basic daily to hourly accumulation conversion."""
-        single_day_data.attrs = {"long_name": "RainFall", "units": "mm"}
-        result = daily_to_hourly_acc(single_day_data)
-        expected_attrs = {"long_name": "RainFall", "units": "mm hr**-1"}
-
-        assert result.attrs == expected_attrs
+        xr.testing.assert_identical(result, record_acc_data)
