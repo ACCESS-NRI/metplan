@@ -1,6 +1,7 @@
 import pytest
 
 from metplan.dependency import (
+    add_circular_deps,
     cycle_check,
     order_load_dep,
     process_dependencies,
@@ -9,7 +10,7 @@ from metplan.metplan import (
     get_rename_param_criteria,
     get_unit_conv_params,
 )
-from metplan.opt_param import calc_lwdown_swinbank
+from metplan.opt_param import calc_lwdown_swinbank, rain_snow_mask
 from metplan.standard_param import vpd_tair_sh
 
 
@@ -272,3 +273,31 @@ def test_order_load_dep_integration(test_params, test_all_deps, test_ord_deps):
     result = order_load_dep([], test_all_deps, test_params)
 
     assert isinstance(result, list)
+
+
+class TestAddCircularDeps:
+    """Test cases for add_circular_deps function."""
+
+    @pytest.fixture
+    def dep_list(self):
+        """Default dependency list."""
+        return [("LWDown", ["Tair"], calc_lwdown_swinbank)]
+
+    def test_appends_after_existing_deps(self, dep_list):
+        """The mask runs last, after the normal dependency calculations."""
+
+        result = add_circular_deps(list(dep_list), ["Tair", "Rainf", "Snowf"])
+
+        assert result[:-1] == dep_list
+        assert result[-1] == ("Rainf", ["Snowf"], rain_snow_mask)
+
+    @pytest.mark.parametrize(
+        "data_vars",
+        [[], ["Rainf"], ["Snowf"], ["Tair", "Qair"]],
+    )
+    def test_no_change_without_both_rain_and_snow(self, data_vars, dep_list):
+        """Added nothing unless both Rainf and Snowf are inputs."""
+
+        result = add_circular_deps(list(dep_list), data_vars)
+
+        assert result == dep_list

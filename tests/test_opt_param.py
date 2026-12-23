@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 import xarray as xr
@@ -7,6 +8,7 @@ from metplan.opt_param import (
     calc_psurf,
     calc_snow,
     default_co2,
+    rain_snow_mask,
 )
 
 
@@ -241,3 +243,35 @@ class TestDefaultCo2:
         result = default_co2(coords, dims)
 
         assert result.attrs["units"] == "ppm"
+
+
+
+
+class TestRainSnowMask:
+    """Test cases for rain_snow_mask function."""
+
+    @staticmethod
+    def flux_da(values, units="mm/day"):
+        """Quantified DataArray along a daily time axis."""
+        time = pd.date_range("2024-01-01", periods=len(values), freq="D")
+        return xr.DataArray(
+            values, coords={"time": time}, dims=["time"], attrs={"units": units}
+        ).metpy.quantify()
+
+    @pytest.mark.parametrize(
+        "rain,snow,expected",
+        [
+            ([10.0, 5.0, 1.0], [0.0, 0.0, 0.0], [10.0, 5.0, 1.0]),  # no snow
+            ([10.0, 10.0], [10.0, 10.0], [0.0, 0.0]),  # all snow
+            ([10.0, 10.0, 10.0], [0.0, 10.0, 0.0], [10.0, 0.0, 10.0]),  # mixed
+        ],
+    )
+    def test_rain_snow_mask(self, rain, snow, expected):
+        """Rain is kept where there is no snow and removed where it snows."""
+        rain = self.flux_da(rain)
+
+        result = rain_snow_mask(rain, self.flux_da(snow))
+
+        assert result.dims == rain.dims
+        assert (result["time"] == rain["time"]).all()
+        np.testing.assert_allclose(result.metpy.dequantify().values, expected)
