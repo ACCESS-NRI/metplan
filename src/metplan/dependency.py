@@ -2,6 +2,7 @@ import itertools
 
 from metplan import opt_param, standard_param
 from metplan.opt_param import rain_snow_mask
+from metplan.utils.logger import get_logger
 
 
 def process_dependencies(param_map):
@@ -75,7 +76,9 @@ def add_circular_deps(dep_list, data_vars: list[str]):
     data_vars : list[str]
         Data variables
     """
+    logger = get_logger()
     if "Rainf" in data_vars and "Snowf" in data_vars:
+        logger.info("Rain and Snow are both present in input datasets, filtering Rain for zero values in Snow")
         dep_list.append(("Rainf", ["Snowf"], rain_snow_mask))
     return dep_list
 
